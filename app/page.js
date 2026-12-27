@@ -4,12 +4,18 @@ import Link from "next/link";
 import { useTaskBoard } from "../components/TaskProvider";
 
 export default function Dashboard() {
-  const { projects, tasks, addProject, deleteProject } = useTaskBoard();
+  const { projects, tasks, addProject, updateProject, deleteProject } =
+    useTaskBoard();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
+
+  // Edit Project state
+  const [editingId, setEditingId] = useState(null);
+  const [editName, setEditName] = useState("");
+  const [editDesc, setEditDesc] = useState("");
 
   const stats = useMemo(() => {
     const total = tasks.length;
@@ -24,7 +30,8 @@ export default function Dashboard() {
       const matchesSearch = t.title
         ?.toLowerCase()
         .includes(search.toLowerCase());
-      const matchesStatus = statusFilter === "All" || t.status === statusFilter;
+      const matchesStatus =
+        statusFilter === "All" || t.status === statusFilter;
       const matchesPriority =
         priorityFilter === "All" || t.priority === priorityFilter;
       return matchesSearch && matchesStatus && matchesPriority;
@@ -39,10 +46,23 @@ export default function Dashboard() {
     setDescription("");
   };
 
+  const startEdit = (project) => {
+    setEditingId(project.id);
+    setEditName(project.name);
+    setEditDesc(project.description || "");
+  };
+
+  const saveEdit = (id) => {
+    if (!editName.trim()) return;
+    updateProject(id, { name: editName.trim(), description: editDesc.trim() });
+    setEditingId(null);
+  };
+
   const statusBadge = (s) => {
     if (s === "Completed")
       return "bg-emerald-50 text-emerald-700 border-emerald-200";
-    if (s === "In Progress") return "bg-blue-50 text-blue-700 border-blue-200";
+    if (s === "In Progress")
+      return "bg-blue-50 text-blue-700 border-blue-200";
     return "bg-slate-100 text-slate-700 border-slate-200";
   };
 
@@ -130,7 +150,6 @@ export default function Dashboard() {
       {/* Main Content */}
       <main className="flex-1 p-6 md:p-8 overflow-y-auto">
         <div className="max-w-5xl mx-auto space-y-7">
-          {/* Header */}
           <header>
             <p className="text-xs font-medium text-slate-400 mb-1">
               Workspace / Dashboard
@@ -210,7 +229,7 @@ export default function Dashboard() {
             </form>
           </section>
 
-          {/* Projects List with Progress Bars */}
+          {/* Projects List with Edit + Delete */}
           <section id="projects" className="space-y-4">
             <div>
               <h2 className="font-bold text-base text-slate-900">
@@ -229,10 +248,10 @@ export default function Dashboard() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {projects.map((project) => {
                   const pTasks = tasks.filter(
-                    (t) => t.projectId === project.id,
+                    (t) => t.projectId === project.id
                   );
                   const pDone = pTasks.filter(
-                    (t) => t.status === "Completed",
+                    (t) => t.status === "Completed"
                   ).length;
                   const pct = pTasks.length
                     ? Math.round((pDone / pTasks.length) * 100)
@@ -243,28 +262,60 @@ export default function Dashboard() {
                       key={project.id}
                       className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between gap-4"
                     >
-                      <div>
-                        <h3 className="font-bold text-sm text-slate-900">
-                          {project.name}
-                        </h3>
-                        <p className="text-xs text-slate-500 mt-1">
-                          {project.description || "No description"}
-                        </p>
-                        <div className="mt-4">
-                          <div className="flex justify-between text-xs font-medium text-slate-600 mb-1">
-                            <span>
-                              {pDone} of {pTasks.length} tasks completed
-                            </span>
-                            <span>{pct}%</span>
-                          </div>
-                          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                            <div
-                              className="bg-indigo-600 h-full rounded-full transition-all"
-                              style={{ width: `${pct}%` }}
-                            />
+                      {editingId === project.id ? (
+                        <div className="space-y-2">
+                          <input
+                            type="text"
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium"
+                          />
+                          <input
+                            type="text"
+                            value={editDesc}
+                            onChange={(e) => setEditDesc(e.target.value)}
+                            placeholder="Description"
+                            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                          />
+                          <div className="flex gap-2 pt-1">
+                            <button
+                              onClick={() => saveEdit(project.id)}
+                              className="rounded-lg bg-slate-900 text-white px-3 py-1 text-xs font-medium cursor-pointer"
+                            >
+                              Save
+                            </button>
+                            <button
+                              onClick={() => setEditingId(null)}
+                              className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium cursor-pointer"
+                            >
+                              Cancel
+                            </button>
                           </div>
                         </div>
-                      </div>
+                      ) : (
+                        <div>
+                          <h3 className="font-bold text-sm text-slate-900">
+                            {project.name}
+                          </h3>
+                          <p className="text-xs text-slate-500 mt-1">
+                            {project.description || "No description"}
+                          </p>
+                          <div className="mt-4">
+                            <div className="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                              <span>
+                                {pDone} of {pTasks.length} tasks completed
+                              </span>
+                              <span>{pct}%</span>
+                            </div>
+                            <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                              <div
+                                className="bg-indigo-600 h-full rounded-full transition-all"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
 
                       <div className="flex items-center justify-between pt-3 border-t border-slate-100">
                         <Link
@@ -273,12 +324,20 @@ export default function Dashboard() {
                         >
                           Open Tasks →
                         </Link>
-                        <button
-                          onClick={() => deleteProject(project.id)}
-                          className="text-xs font-medium text-rose-500 hover:text-rose-700 cursor-pointer"
-                        >
-                          Delete
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            onClick={() => startEdit(project)}
+                            className="text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => deleteProject(project.id)}
+                            className="text-xs font-medium text-rose-500 hover:text-rose-700 cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -349,14 +408,14 @@ export default function Dashboard() {
                         <div className="flex flex-wrap items-center gap-2 mt-1.5">
                           <span
                             className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${statusBadge(
-                              t.status,
+                              t.status
                             )}`}
                           >
                             {t.status}
                           </span>
                           <span
                             className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${priorityBadge(
-                              t.priority,
+                              t.priority
                             )}`}
                           >
                             {t.priority} priority
